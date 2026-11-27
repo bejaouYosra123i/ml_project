@@ -1,5 +1,6 @@
 """Pipeline Prefect : orchestration des étapes du projet churn."""
 
+import os
 import subprocess
 import sys
 
@@ -24,6 +25,19 @@ def run_command(args):
 
 
 # ---------- TASKS : DÉPENDANCES ----------
+REPO_URL = "https://github.com/bejaouYosra123i/ml_project.git"
+REPO_DIR = "projet_clone"
+
+
+@task(name="Récupérer le projet (git)")
+def fetch_project():
+    """Clone le dépôt distant, ou le met à jour s'il existe déjà."""
+    if os.path.isdir(os.path.join(REPO_DIR, ".git")):
+        subprocess.run(["git", "-C", REPO_DIR, "pull"], check=True)
+    else:
+        subprocess.run(["git", "clone", REPO_URL, REPO_DIR], check=True)
+
+
 @task(name="Installer les dépendances")
 def install_dependencies_task():
     run_command(["pip", "install", "-r", "requirements.txt"])
@@ -79,6 +93,7 @@ def evaluate_model_task(model, X_test, y_test):
 # ---------- FLOWS ----------
 @flow(name="code")
 def code_flow():
+    fetch_project()
     format_code_task()
     quality_code_task()
     security_code_task()
@@ -87,6 +102,7 @@ def code_flow():
 
 @flow(name="all")
 def all_flow():
+    fetch_project()
     code_flow()
     X_train, X_test, y_train, y_test = prepare_data_task()
     model = train_model_task(X_train, y_train)
